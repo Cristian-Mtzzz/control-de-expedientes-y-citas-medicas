@@ -18,8 +18,8 @@ function Marca({ usuario }) {
         ? <img className="brand-logo" src={usuario.logo_data} alt={`Logo de ${usuario.nombre}`} />
         : <svg className="brand-mark" viewBox="0 0 42 42" aria-hidden="true">
           <rect width="42" height="42" rx="13" fill="currentColor" />
-          <path d="M18 9h6v9h9v6h-9v9h-6v-9H9v-6h9z" fill="#eff8f4" />
-          <circle cx="32" cy="10" r="4" fill="#d8b15c" />
+          <path d="M18 9h6v9h9v6h-9v9h-6v-9H9v-6h9z" fill="#f4f2eb" />
+          <circle cx="32" cy="10" r="4" fill="#b08d57" />
         </svg>}
       <div><b>Consultorio</b><span>Gestión de citas</span></div>
     </div>

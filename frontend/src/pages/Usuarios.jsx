@@ -5,7 +5,7 @@ import { ROLES } from '../utils.js';
 import Modal from '../components/Modal.jsx';
 
 function UsuarioForm({ u, onClose, onSaved }) {
-  const [f, setF] = useState(u ? { ...u, especialidad: u.especialidad || '', password: '' } : { nombre: '', email: '', rol: 'medico', especialidad: '', color: '#2d6fa8', activo: true, logo_data: null, password: '' });
+  const [f, setF] = useState(u ? { ...u, especialidad: u.especialidad || '', password: '' } : { nombre: '', email: '', rol: 'medico', especialidad: '', color: '#3e5a3f', activo: true, logo_data: null, password: '' });
   const [err, setErr] = useState('');
   const [leyendoLogo, setLeyendoLogo] = useState(false);
   const lectorLogo = useRef(null);

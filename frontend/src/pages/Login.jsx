@@ -21,7 +21,7 @@ export default function Login() {
     <div className="login">
       <section className="login-story">
         <div className="login-brand">
-          <svg className="brand-mark" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="13" fill="currentColor" /><path d="M18 9h6v9h9v6h-9v9h-6v-9H9v-6h9z" fill="#eff8f4" /><circle cx="32" cy="10" r="4" fill="#d8b15c" /></svg>
+          <svg className="brand-mark" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="13" fill="currentColor" /><path d="M18 9h6v9h9v6h-9v9h-6v-9H9v-6h9z" fill="#f4f2eb" /><circle cx="32" cy="10" r="4" fill="#b08d57" /></svg>
           <span><b>Consultorio</b><small>Gestión de citas</small></span>
         </div>
         <div className="login-message">
@@ -34,7 +34,7 @@ export default function Login() {
       <section className="login-panel">
         <form onSubmit={entrar}>
           <div className="login-mobile-brand">
-            <svg className="brand-mark" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="13" fill="currentColor" /><path d="M18 9h6v9h9v6h-9v9h-6v-9H9v-6h9z" fill="#eff8f4" /><circle cx="32" cy="10" r="4" fill="#d8b15c" /></svg>
+            <svg className="brand-mark" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="13" fill="currentColor" /><path d="M18 9h6v9h9v6h-9v9h-6v-9H9v-6h9z" fill="#f4f2eb" /><circle cx="32" cy="10" r="4" fill="#b08d57" /></svg>
             <span><b>Consultorio</b><small></small></span>
           </div>
           <div className="login-form-heading"><h2>Iniciar sesión</h2><p>Usa el correo y la contraseña de tu cuenta.</p></div>
