@@ -15,14 +15,13 @@ const minutos = h => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 // Busca una cita del mismo médico que se cruce en horario
 async function choque(db, medicoId, dia, hora, duracion, exceptoId = null) {
   const { rows } = await db.query(`
-    SELECT * FROM (
-      SELECT c.hora, p.nombres || ' ' || p.apellidos AS paciente
-      FROM citas c JOIN pacientes p ON p.id = c.paciente_id
-      WHERE c.medico_id = $1 AND c.fecha = $2 AND c.estado NOT IN ('cancelada','no_asistio')
-        AND c.id <> NVL($3, 0)
-        AND c.hora_min < $4 + $5
-        AND c.hora_min + c.duracion > $4
-    ) WHERE ROWNUM = 1`,
+    SELECT c.hora, CONCAT_WS(' ', p.nombres, p.apellidos) AS paciente
+    FROM citas c JOIN pacientes p ON p.id = c.paciente_id
+    WHERE c.medico_id = $1 AND c.fecha = $2 AND c.estado NOT IN ('cancelada','no_asistio')
+      AND c.id <> COALESCE($3, 0)
+      AND c.hora_min < $4 + $5
+      AND c.hora_min + c.duracion > $4
+    LIMIT 1`,
     [num(medicoId), fecha(dia), num(exceptoId), minutos(hora), num(duracion)]);
   return rows[0];
 }
@@ -53,7 +52,7 @@ r.get('/', ah(async (req, res) => {
   const dia = req.query.fecha || hoy();
   const medicoId = req.user.rol === 'medico' ? req.user.id : (req.query.medico_id ? Number(req.query.medico_id) : null);
   const { rows } = await query(`
-    SELECT ${CAMPOS}, p.nombres || ' ' || p.apellidos AS paciente, p.alergias
+    SELECT ${CAMPOS}, CONCAT_WS(' ', p.nombres, p.apellidos) AS paciente, p.alergias
     FROM citas c JOIN pacientes p ON p.id = c.paciente_id
     WHERE c.fecha = $1 AND ($2 IS NULL OR (c.medico_id = $2 AND p.medico_id = $2))
     ORDER BY c.hora`, [fecha(dia), num(medicoId)]);
@@ -106,8 +105,12 @@ r.patch('/:id/estado', ah(async (req, res) => {
     if (estado === 'no_asistio' && c.fecha > hoy()) throw new HttpError(400, 'No puedes marcar inasistencia de una cita futura.');
     if (!['confirmada', 'cancelada', 'no_asistio'].includes(estado)) throw new HttpError(400, 'Estado no válido.');
     await db.query(`UPDATE citas SET estado = $1 WHERE id = $2`, [estado, num(c.id)]);
-    // Si la cita venía de un seguimiento, este vuelve a quedar pendiente
-    if (estado !== 'confirmada')
+    // Si la cita venía de un seguimiento, este vuelve a quedar pendiente.
+    // Solo puede haber un seguimiento apuntando a esta cita si la cita nació de
+    // él: origen_seguimiento_id y seguimientos.cita_id siempre se escriben a la
+    // vez (al crear la cita y al atender). Comprobarlo aquí evita lanzar un
+    // UPDATE que no encontraría nada, y cada sentencia es un viaje a la nube.
+    if (estado !== 'confirmada' && c.origen_seguimiento_id)
       await db.query(`UPDATE seguimientos SET estado = 'pendiente', cita_id = NULL WHERE cita_id = $1 AND estado = 'agendado'`, [num(c.id)]);
   });
   res.json({ ok: true });

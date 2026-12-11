@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { api } from '../api.js';
-import { fCorta, plazoSeg } from '../utils.js';
+import { fCorta, iniciales, plazoSeg } from '../utils.js';
 import CitaForm from '../components/CitaForm.jsx';
 import { Confirmar } from '../components/Modal.jsx';
 
@@ -31,7 +31,15 @@ export default function Seguimiento() {
           const pl = plazoSeg(s);
           return (
             <tr key={s.id}>
-              <td><Link to={'/pacientes/' + s.paciente_id}><b>{s.paciente}</b></Link><small className="mono">{s.telefono}</small></td>
+              <td>
+                <span className="person">
+                  <span className="person-avatar" aria-hidden="true">{iniciales(s.paciente)}</span>
+                  <span className="person-copy">
+                    <Link to={'/pacientes/' + s.paciente_id}><b>{s.paciente}</b></Link>
+                    <small className="mono">{s.telefono}</small>
+                  </span>
+                </span>
+              </td>
               <td>{s.medico}</td><td>{s.motivo}</td><td>{fCorta(s.fecha_objetivo)}</td>
               <td><span className={'pill ' + pl.cls}>{pl.txt}</span></td>
               <td style={{ whiteSpace: 'nowrap' }}>{s.estado === 'pendiente' && <>
@@ -40,7 +48,12 @@ export default function Seguimiento() {
               </>}</td>
             </tr>
           );
-        }) : <tr><td colSpan="6" className="empty">No hay seguimientos en esta lista.</td></tr>}</tbody>
+        }) : <tr><td colSpan="6">
+          <div className="empty-state">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></svg>
+            <b>Nada en esta lista</b>
+            <span>Los controles aparecen acá cuando indicás un próximo control al atender una cita.</span>
+          </div></td></tr>}</tbody>
       </table></div>
 
       {modal?.tipo === 'cita' && <CitaForm

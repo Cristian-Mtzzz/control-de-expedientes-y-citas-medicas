@@ -9,7 +9,12 @@ export default function Modal({ title, onClose, wide = false, children }) {
   return (
     <div className="overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className={'dialog' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
-        <header><h2>{title}</h2><button className="btn ghost sm" onClick={onClose}>Cerrar</button></header>
+        <header>
+          <h2>{title}</h2>
+          <button type="button" className="icon-close" onClick={onClose} aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
         {children}
       </div>
     </div>

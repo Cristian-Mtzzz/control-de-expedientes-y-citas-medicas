@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query, tx, str, num, clob } from '../db.js';
-import { requireRol, ah, HttpError } from '../auth.js';
+import { requireRol, ah, HttpError, olvidarUsuario } from '../auth.js';
 
 const r = Router();
 const ROLES = ['admin', 'medico'];
@@ -94,6 +94,10 @@ r.put('/:id', requireRol('admin'), ah(async (req, res) => {
     );
     if (hash) await db.query(`UPDATE usuarios SET password_hash=$1 WHERE id=$2`, [hash, num(id)]);
   });
+  // requireAuth guarda unos segundos el estado de cada cuenta. Al editarla hay
+  // que descartar lo guardado para que el cambio (sobre todo desactivarla o
+  // cambiarle el rol) surta efecto en la siguiente petición y no al caducar.
+  olvidarUsuario(id);
   res.json({ ok: true });
 }));
 

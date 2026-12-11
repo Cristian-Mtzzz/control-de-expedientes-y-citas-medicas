@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { edad, fCorta, fDia } from '../utils.js';
+import { edad, fCorta, fDia, iniciales } from '../utils.js';
 import PacienteForm from '../components/PacienteForm.jsx';
 
 export default function Pacientes() {
@@ -32,16 +32,33 @@ export default function Pacientes() {
         <span className="directory-count">{rows ? `${rows.length} ${rows.length === 1 ? 'paciente' : 'pacientes'}` : 'Cargando…'}</span>
       </div>
       <div className="tablewrap patient-table"><table>
-        <thead><tr><th>Paciente</th><th>Identidad</th><th>Edad</th><th>Teléfono</th><th>Médico tratante</th><th>Última consulta</th><th>Próxima cita</th></tr></thead>
+        <thead><tr><th>Paciente</th><th>Identidad</th><th>Edad</th><th>Teléfono</th><th>Médico tratante</th><th>Última consulta</th><th>Próxima cita</th><th /></tr></thead>
         <tbody>
-          {rows === null ? <tr><td colSpan="7" className="empty">Cargando…</td></tr>
-            : !rows.length ? <tr><td colSpan="7" className="empty">No hay pacientes que coincidan con la búsqueda.</td></tr>
+          {rows === null ? Array.from({ length: 6 }, (_, i) => (
+            <tr key={i} className="skeleton-row" aria-hidden="true">
+              {Array.from({ length: 8 }, (__, j) => <td key={j}><span className="skeleton" /></td>)}
+            </tr>))
+            : !rows.length ? <tr><td colSpan="8">
+              <div className="empty-state">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>
+                <b>{q ? 'Sin coincidencias' : 'Todavía no hay pacientes'}</b>
+                <span>{q ? 'Ningún paciente coincide con «' + q + '». Probá con el apellido o el número de identidad.' : 'Registrá el primero con el botón «Nuevo paciente».'}</span>
+              </div></td></tr>
             : rows.map(p => (
               <tr key={p.id} className="click" onClick={() => nav('/pacientes/' + p.id)}>
-                <td><b>{p.apellidos}</b>, {p.nombres}{p.alergias && <> <span className="pill bad" title={p.alergias}>Alergia</span></>}</td>
+                <td>
+                  <span className="person">
+                    <span className="person-avatar" aria-hidden="true">{iniciales(p.nombres + ' ' + p.apellidos)}</span>
+                    <span className="person-copy">
+                      <span><b>{p.apellidos}</b>, {p.nombres}</span>
+                      {p.alergias && <span className="pill bad" title={p.alergias}>Alergia</span>}
+                    </span>
+                  </span>
+                </td>
                 <td className="mono">{p.dni || '—'}</td><td>{edad(p.fecha_nac)}</td><td className="mono">{p.telefono}</td>
                 <td>{p.medico || '—'}</td><td>{fCorta(p.ultima_consulta)}</td>
                 <td>{p.proxima_cita ? <>{fDia(p.proxima_cita)} <span className="mono">{p.proxima_cita.slice(11)}</span></> : '—'}</td>
+                <td className="row-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></td>
               </tr>
             ))}
         </tbody>

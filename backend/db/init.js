@@ -8,25 +8,25 @@ const sql = fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 const HOY = hoy();
 const d = n => { const [y, m, dd] = HOY.split('-').map(Number); const x = new Date(y, m - 1, dd + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
-// Columnas DATE: hay que enviarlas como fecha de Oracle, no como texto
+// Columnas DATE: se normalizan a 'YYYY-MM-DD' antes de enviarlas
 const COLS_FECHA = new Set(['fecha', 'fecha_nac', 'fecha_objetivo']);
 
-// node-oracledb ejecuta una sentencia por llamada, así que hay que partir el
-// archivo: los bloques PL/SQL terminan con "/" en una línea aparte (igual que
-// en SQL Developer) y las demás sentencias se separan con ";".
-const INICIO_PLSQL = /(^|\n)[ \t]*(BEGIN|DECLARE|CREATE[ \t]+(OR[ \t]+REPLACE[ \t]+)?(TRIGGER|PROCEDURE|FUNCTION|PACKAGE))\b/i;
-const partir = t => t.split(';').map(s => s.trim()).filter(Boolean);
-
+// mysql2 ejecuta una sentencia por llamada, así que hay que partir el archivo.
+// En MySQL no hay bloques PL/SQL: basta con separar por ";" quitando antes los
+// comentarios de línea, y respetando las comillas simples para no cortar dentro
+// de una cadena (la expresión regular de citas_hora_ck lleva ":").
 function sentencias(texto) {
-  return texto.split(/^[ \t]*\/[ \t]*$/m).flatMap(trozo => {
-    const limpio = trozo.replace(/--[^\n]*/g, '').trim();
-    if (!limpio) return [];
-    // Un bloque PL/SQL lleva ";" por dentro, así que no se puede partir por ";".
-    // El bloque empieza en su palabra clave y ocupa el resto del trozo (hasta el "/").
-    const i = limpio.search(INICIO_PLSQL);
-    if (i < 0) return partir(limpio);
-    return [...partir(limpio.slice(0, i)), limpio.slice(i).trim()];
-  });
+  const limpio = texto.replace(/^[ \t]*--[^\n]*$/gm, '');
+  const partes = [];
+  let actual = '', enCadena = false;
+  for (let i = 0; i < limpio.length; i++) {
+    const c = limpio[i];
+    if (c === "'" && limpio[i - 1] !== '\\') enCadena = !enCadena;
+    if (c === ';' && !enCadena) { partes.push(actual); actual = ''; continue; }
+    actual += c;
+  }
+  partes.push(actual);
+  return partes.map(s => s.trim()).filter(Boolean);
 }
 
 async function ins(tabla, obj) {

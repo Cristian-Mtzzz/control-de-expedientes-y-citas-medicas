@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { ESTADOS, abierta, addDays, diffDays, fDia, fLarga, hoy } from '../utils.js';
+import { ESTADOS, abierta, addDays, fDia, fLarga, hoy, saludo } from '../utils.js';
 import CitaForm from '../components/CitaForm.jsx';
 import AtenderForm from '../components/AtenderForm.jsx';
 import Modal, { Confirmar } from '../components/Modal.jsx';
@@ -10,18 +10,18 @@ import { NotaView } from './Ficha.jsx';
 
 export default function Agenda() {
   const { usuario } = useAuth();
-  const { toast, refrescarNav } = useOutletContext();
+  const { toast, refrescarNav, vencidos } = useOutletContext();
   const esMedico = usuario.rol === 'medico';
   const [fecha, setFecha] = useState(hoy());
   const [filtro, setFiltro] = useState('todos');
   const [medicos, setMedicos] = useState([]);
   const [citas, setCitas] = useState([]);
-  const [vencidos, setVencidos] = useState(0);
   const [modal, setModal] = useState(null);
 
   const cargar = useCallback(() => {
     api('/citas?fecha=' + fecha).then(setCitas).catch(e => toast(e.message));
-    api('/seguimientos?estado=pendiente').then(r => setVencidos(r.filter(s => diffDays(hoy(), s.fecha_objetivo) <= 0).length));
+    // El conteo de controles vencidos lo mantiene Layout y llega por contexto:
+    // pedirlo aquí también significaba hacer dos veces la misma consulta.
     refrescarNav();
   }, [fecha, toast, refrescarNav]);
   useEffect(() => { api('/usuarios/medicos').then(setMedicos); }, []);
@@ -35,11 +35,11 @@ export default function Agenda() {
   const cols = medicos.filter(m => (esMedico ? m.id === usuario.id : filtro === 'todos' || m.id === Number(filtro)));
   const tiles = { total: citas.filter(abierta).length + citas.filter(c => c.estado === 'atendida').length, conf: citas.filter(c => c.estado === 'programada').length, at: citas.filter(c => c.estado === 'atendida').length };
 
-  function Tarjeta({ c }) {
+  function Tarjeta({ c, i }) {
     const mia = esMedico && c.medico_id === usuario.id;
     const activa = c.estado !== 'cancelada' && c.estado !== 'no_asistio';
     return (
-      <div className={'cita' + (activa ? '' : ' dim')}>
+      <div className={'cita' + (activa ? '' : ' dim')} style={{ '--i': i }}>
         <div className="hora">{c.hora}<span>{c.duracion} min</span></div>
         <div>
           <div className="top"><Link className="pac" to={'/pacientes/' + c.paciente_id}>{c.paciente}</Link><span className={'pill ' + c.estado}>{ESTADOS[c.estado]}</span></div>
@@ -59,10 +59,16 @@ export default function Agenda() {
 
   return (
     <>
-      <div className="agenda-heading">
-        <div>
-          <h1>{fLarga(fecha).replace(/^./, c => c.toLocaleUpperCase('es-HN'))}</h1>
-          <p>{esMedico ? 'Tus citas de este día.' : 'Citas de todo el equipo en la fecha seleccionada.'}</p>
+      <div className="agenda-heading welcome">
+        <div className="welcome-copy">
+          <span className="page-kicker">
+            <span className="live-dot" aria-hidden="true" />
+            {fLarga(fecha).replace(/^./, c => c.toLocaleUpperCase('es-HN'))}
+          </span>
+          <h1>{saludo()}, {usuario.nombre}</h1>
+          <p>{fecha === hoy()
+            ? (esMedico ? 'Esta es tu agenda de hoy.' : 'Esta es la agenda del equipo para hoy.')
+            : (esMedico ? 'Tus citas de esta fecha.' : 'Citas de todo el equipo en esta fecha.')}</p>
         </div>
         <button className="btn primary new-appointment" onClick={() => setModal({ tipo: 'cita', pre: { fecha } })}>
           <span aria-hidden="true">+</span> Nueva cita
@@ -95,7 +101,7 @@ export default function Agenda() {
           return (
             <section className="col" key={m.id} style={{ '--doc': m.color }}>
               <header><div className="doctor-identity"><span className="doctor-dot" /><div><b>{m.nombre}</b><small>{m.especialidad}</small></div></div><span className="num">{cs.filter(c => c.estado !== 'cancelada' && c.estado !== 'no_asistio').length} citas</span></header>
-              <div className="list">{cs.length ? cs.map(c => <Tarjeta key={c.id} c={c} />) : <div className="empty">Sin citas este día.</div>}</div>
+              <div className="list">{cs.length ? cs.map((c, i) => <Tarjeta key={c.id} c={c} i={i} />) : <div className="empty">Sin citas este día.</div>}</div>
             </section>
           );
         })}

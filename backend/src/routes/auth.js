@@ -8,8 +8,9 @@ const CAMPOS = 'id, nombre, email, rol, especialidad, color';
 
 async function columnasUsuario() {
   const { rows } = await query(
-    `SELECT COUNT(*) AS logo_data FROM user_tab_columns
-     WHERE table_name = 'USUARIOS' AND column_name = 'LOGO_DATA'`
+    `SELECT COUNT(*) AS logo_data FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name = 'usuarios' AND column_name = 'logo_data'`
   );
   return Number(rows[0].logo_data) > 0 ? `${CAMPOS}, logo_data` : CAMPOS;
 }

@@ -32,13 +32,25 @@ export default function Layout() {
   const [vencidos, setVencidos] = useState(0);
   const [msg, setMsg] = useState('');
   const t = useRef();
+  const enVuelo = useRef(null);
 
+  // Al entrar a una pantalla, esto se llama dos veces casi a la vez: una por el
+  // efecto de abajo (cambió la ruta) y otra desde la propia pantalla. Si ya hay
+  // una petición en curso se reutiliza en vez de lanzar otra igual. Solo se
+  // comparten las que están en vuelo, así que un refresco posterior a una
+  // acción sí vuelve a consultar y el número nunca se queda viejo.
   const refrescarNav = useCallback(() => {
-    api('/seguimientos?estado=pendiente')
+    if (!enVuelo.current) {
+      enVuelo.current = api('/seguimientos?estado=pendiente')
+        .finally(() => { enVuelo.current = null; });
+    }
+    return enVuelo.current
       .then(rows => setVencidos(rows.filter(s => diffDays(hoy(), s.fecha_objetivo) <= 0).length))
       .catch(() => {});
   }, []);
-  useEffect(refrescarNav, [loc.pathname, refrescarNav]);
+  // Se envuelve en una flecha porque refrescarNav devuelve una promesa y
+  // useEffect interpretaría lo devuelto como función de limpieza.
+  useEffect(() => { refrescarNav(); }, [loc.pathname, refrescarNav]);
 
   const toast = useCallback(m => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(''), 2600); }, []);
   const navItem = (to, icon, label, badge) => (
@@ -76,11 +88,9 @@ export default function Layout() {
         </div>
       </aside>
       <main>
-        <header className="workspace-topbar">
-          <span>Consultorio <span className="topbar-slash">/</span> <b>{loc.pathname.startsWith('/pacientes') ? 'Pacientes' : loc.pathname === '/seguimiento' ? 'Seguimiento' : loc.pathname === '/usuarios' ? 'Equipo' : 'Agenda'}</b></span>
-          <span className="topbar-date">{new Date().toLocaleDateString('es-HN', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-        </header>
-        <Outlet context={{ toast, refrescarNav }} />
+        {/* vencidos viaja por el contexto para que la Agenda lo muestre en su
+            tarjeta sin volver a pedir la misma lista de seguimientos. */}
+        <Outlet context={{ toast, refrescarNav, vencidos }} />
       </main>
       {msg && <div className="toast">{msg}</div>}
     </div>

@@ -30,17 +30,16 @@ r.get('/buscar-cita', ah(async (req, res) => {
     ? `REGEXP_REPLACE(p.dni, '[^0-9]', '') LIKE $2`
     : 'p.id = $2';
   const valor = pacienteId === null ? str(`${identidad}%`) : num(pacienteId);
-  const limite = pacienteId === null ? 'WHERE ROWNUM <= 20' : '';
+  const limite = pacienteId === null ? 'LIMIT 20' : '';
   const porMedico = req.user.rol === 'medico' ? '' : 'AND p.medico_id = $3';
   const params = [soloMedico(req.user), valor];
   if (req.user.rol !== 'medico') params.push(num(medicoId));
   const { rows } = await query(`
-    SELECT id, nombres, apellidos, dni, medico_id FROM (
-      SELECT p.id, p.nombres, p.apellidos, p.dni, p.medico_id
-      FROM pacientes p
-      WHERE ${visible(req.user)} AND ${filtro} ${porMedico}
-      ORDER BY p.dni
-    ) ${limite}`,
+    SELECT p.id, p.nombres, p.apellidos, p.dni, p.medico_id
+    FROM pacientes p
+    WHERE ${visible(req.user)} AND ${filtro} ${porMedico}
+    ORDER BY p.dni
+    ${limite}`,
     params);
 
   res.json(rows);
@@ -62,17 +61,16 @@ r.get('/', ah(async (req, res) => {
   // La próxima cita se saca con MIN sobre el texto 'YYYY-MM-DD HH:MM', que
   // ordenado como texto coincide con el orden cronológico.
   const { rows } = await query(`
-    SELECT * FROM (
-      SELECT p.id, p.nombres, p.apellidos, p.dni, p.fecha_nac, p.sexo, p.telefono, p.alergias,
-             p.medico_id, m.nombre AS medico,
-             (SELECT MAX(c.fecha) FROM citas c WHERE c.paciente_id = p.id AND c.estado = 'atendida') AS ultima_consulta,
-             (SELECT MIN(TO_CHAR(c.fecha,'YYYY-MM-DD') || ' ' || c.hora) FROM citas c
-               WHERE c.paciente_id = p.id AND c.estado IN ('programada','confirmada') AND c.fecha >= $3) AS proxima_cita
-      FROM pacientes p LEFT JOIN usuarios m ON m.id = p.medico_id
-      WHERE ${visible(req.user)}
-        AND LOWER(p.nombres || ' ' || p.apellidos || ' ' || p.dni || ' ' || p.telefono) LIKE LOWER($2)
-      ORDER BY p.apellidos, p.nombres
-    ) WHERE ROWNUM <= 200`,
+    SELECT p.id, p.nombres, p.apellidos, p.dni, p.fecha_nac, p.sexo, p.telefono, p.alergias,
+           p.medico_id, m.nombre AS medico,
+           (SELECT MAX(c.fecha) FROM citas c WHERE c.paciente_id = p.id AND c.estado = 'atendida') AS ultima_consulta,
+           (SELECT MIN(CONCAT(DATE_FORMAT(c.fecha,'%Y-%m-%d'), ' ', c.hora)) FROM citas c
+             WHERE c.paciente_id = p.id AND c.estado IN ('programada','confirmada') AND c.fecha >= $3) AS proxima_cita
+    FROM pacientes p LEFT JOIN usuarios m ON m.id = p.medico_id
+    WHERE ${visible(req.user)}
+      AND LOWER(CONCAT_WS(' ', p.nombres, p.apellidos, p.dni, p.telefono)) LIKE LOWER($2)
+    ORDER BY p.apellidos, p.nombres
+    LIMIT 200`,
     [soloMedico(req.user), str(q), fecha(hoy())]);
   res.json(rows);
 }));

@@ -9,7 +9,7 @@ r.get('/', ah(async (req, res) => {
   const estado = req.query.estado && req.query.estado !== 'todos' ? req.query.estado : null;
   const medicoId = req.user.rol === 'medico' ? req.user.id : null;
   const { rows } = await query(`
-    SELECT s.*, p.nombres || ' ' || p.apellidos AS paciente, p.telefono, m.nombre AS medico,
+    SELECT s.*, CONCAT_WS(' ', p.nombres, p.apellidos) AS paciente, p.telefono, m.nombre AS medico,
            c.fecha AS cita_fecha, c.hora AS cita_hora
     FROM seguimientos s
     JOIN pacientes p ON p.id = s.paciente_id

@@ -18,6 +18,8 @@ export function edad(fn) {
 
 export const ESTADOS = { programada: 'Por confirmar', confirmada: 'Confirmada', atendida: 'Atendida', cancelada: 'Cancelada', no_asistio: 'No asistió' };
 export const ROLES = { admin: 'Administrador', medico: 'Médico' };
+export const iniciales = n => (n || '').split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toLocaleUpperCase('es-HN');
+export const saludo = () => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; };
 export const abierta = c => c.estado === 'programada' || c.estado === 'confirmada';
 
 export function plazoSeg(s) {
