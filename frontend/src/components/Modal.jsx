@@ -21,13 +21,17 @@ export default function Modal({ title, onClose, wide = false, children }) {
   );
 }
 
-export function Confirmar({ title, children, okLabel, onOk, onClose }) {
+// Confirmación de una acción. `peligro` marca las que deshacen algo (cancelar
+// una cita, cerrar un seguimiento): el botón va en rojo para que no se
+// confundan con guardar, que es verde en todo el sistema.
+export function Confirmar({ title, children, okLabel, onOk, onClose, peligro = false }) {
   return (
     <Modal title={title} onClose={onClose}>
-      <div className="body"><p style={{ margin: 0 }}>{children}</p></div>
+      <div className="body"><p className="confirmar-texto">{children}</p></div>
       <footer>
         <button className="btn" onClick={onClose}>Volver</button>
-        <button className="btn primary" onClick={async () => { await onOk(); onClose(); }}>{okLabel}</button>
+        <button className={'btn ' + (peligro ? 'danger' : 'primary')}
+                onClick={async () => { await onOk(); onClose(); }}>{okLabel}</button>
       </footer>
     </Modal>
   );

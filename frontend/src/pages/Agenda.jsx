@@ -35,15 +35,21 @@ export default function Agenda() {
   const cols = medicos.filter(m => (esMedico ? m.id === usuario.id : filtro === 'todos' || m.id === Number(filtro)));
   const tiles = { total: citas.filter(abierta).length + citas.filter(c => c.estado === 'atendida').length, conf: citas.filter(c => c.estado === 'programada').length, at: citas.filter(c => c.estado === 'atendida').length };
 
-  function Tarjeta({ c, i }) {
+  function Tarjeta({ c }) {
     const mia = esMedico && c.medico_id === usuario.id;
     const activa = c.estado !== 'cancelada' && c.estado !== 'no_asistio';
     return (
-      <div className={'cita' + (activa ? '' : ' dim')} style={{ '--i': i }}>
+      <div className={'cita' + (activa ? '' : ' dim')}>
         <div className="hora">{c.hora}<span>{c.duracion} min</span></div>
         <div>
           <div className="top"><Link className="pac" to={'/pacientes/' + c.paciente_id}>{c.paciente}</Link><span className={'pill ' + c.estado}>{ESTADOS[c.estado]}</span></div>
-          <div className="motivo">{c.tipo === 'subsiguiente' ? <span className="chip seg">Subsiguiente</span> : <span className="chip">Primera vez</span>} {c.motivo}{c.alergias && <> · <span className="pill bad">Alergia</span></>}</div>
+          {/* Etiquetas y motivo en una fila que se reparte sola: sin puntos de
+              separación, que quedaban colgando al pasar de línea. */}
+          <div className="motivo">
+            {c.tipo === 'subsiguiente' ? <span className="chip seg">Subsiguiente</span> : <span className="chip">Primera vez</span>}
+            {c.alergias && <span className="pill bad" title={'Alergias: ' + c.alergias}>Alergia</span>}
+            <span className="motivo-txt">{c.motivo}</span>
+          </div>
           <div className="acts">
             {c.estado === 'programada' && <button className="btn sm" onClick={() => estado(c, 'confirmada', 'Cita confirmada')}>Confirmar</button>}
             {abierta(c) && mia && c.fecha <= hoy() && <button className="btn sm primary" onClick={() => setModal({ tipo: 'atender', c })}>Atender</button>}
@@ -59,7 +65,10 @@ export default function Agenda() {
 
   return (
     <>
-      <div className="agenda-heading welcome">
+      {/* El saludo y las cifras del día son una sola pieza: lo que hay que
+          saber antes de mirar la lista de citas. */}
+      <header className="jornada">
+      <div className="agenda-heading">
         <div className="welcome-copy">
           <span className="page-kicker">
             <span className="live-dot" aria-hidden="true" />
@@ -78,10 +87,11 @@ export default function Agenda() {
         <div className="tile"><span className="tile-label">Citas en agenda</span><div className="tile-value">{tiles.total}</div><div className="tile-foot">Sin contar canceladas ni ausencias</div></div>
         <div className="tile"><span className="tile-label">Por confirmar</span><div className="tile-value">{tiles.conf}</div><div className="tile-foot">Sin confirmar en esta fecha</div></div>
         <div className="tile"><span className="tile-label">Atendidas</span><div className="tile-value">{tiles.at}</div><div className="tile-foot">Con nota clínica guardada</div></div>
-        <Link to="/seguimiento" className={'tile follow-tile' + (vencidos ? ' alert' : '')}>
+        <Link to="/seguimiento" className={'tile' + (vencidos ? ' alert' : '')}>
           <span className="tile-label">Controles pendientes</span><div className="tile-value">{vencidos}</div><div className="tile-foot">Vencidos o para hoy sin cita</div>
         </Link>
       </div>
+      </header>
       <div className="daybar">
         <div className="date-controls">
           <button className="btn icon-btn" aria-label="Día anterior" onClick={() => setFecha(addDays(fecha, -1))}>‹</button>
@@ -100,8 +110,8 @@ export default function Agenda() {
           const cs = citas.filter(c => c.medico_id === m.id);
           return (
             <section className="col" key={m.id} style={{ '--doc': m.color }}>
-              <header><div className="doctor-identity"><span className="doctor-dot" /><div><b>{m.nombre}</b><small>{m.especialidad}</small></div></div><span className="num">{cs.filter(c => c.estado !== 'cancelada' && c.estado !== 'no_asistio').length} citas</span></header>
-              <div className="list">{cs.length ? cs.map((c, i) => <Tarjeta key={c.id} c={c} i={i} />) : <div className="empty">Sin citas este día.</div>}</div>
+              <header><div className="doctor-identity"><span className="doctor-dot" /><div><b>{m.nombre}</b><small>{m.especialidad}</small></div></div>{(() => { const n = cs.filter(c => c.estado !== 'cancelada' && c.estado !== 'no_asistio').length; return <span className="num">{n} {n === 1 ? 'cita' : 'citas'}</span>; })()}</header>
+              <div className="list">{cs.length ? cs.map(c => <Tarjeta key={c.id} c={c} />) : <div className="empty">Sin citas este día.</div>}</div>
             </section>
           );
         })}
@@ -109,7 +119,7 @@ export default function Agenda() {
 
       {modal?.tipo === 'cita' && <CitaForm pre={modal.pre} onClose={() => setModal(null)} onSaved={f => { setModal(null); setFecha(f); toast('Cita agendada para ' + fDia(f)); cargar(); }} />}
       {modal?.tipo === 'atender' && <AtenderForm cita={modal.c} onClose={() => setModal(null)} onSaved={m => { setModal(null); toast(m); cargar(); }} />}
-      {modal?.tipo === 'cancelar' && <Confirmar title="Cancelar cita" okLabel="Cancelar cita" onClose={() => setModal(null)} onOk={() => estado(modal.c, 'cancelada', 'Cita cancelada')}>
+      {modal?.tipo === 'cancelar' && <Confirmar peligro title="Cancelar cita" okLabel="Cancelar cita" onClose={() => setModal(null)} onOk={() => estado(modal.c, 'cancelada', 'Cita cancelada')}>
         ¿Cancelar la cita de <b>{modal.c.paciente}</b> del {fDia(modal.c.fecha)} a las {modal.c.hora}? Si venía de un seguimiento, volverá a la lista de pendientes.</Confirmar>}
       {modal?.tipo === 'nota' && <Modal title={'Nota clínica · ' + modal.c.paciente} onClose={() => setModal(null)}><div className="body"><NotaView citaId={modal.c.id} /></div></Modal>}
     </>

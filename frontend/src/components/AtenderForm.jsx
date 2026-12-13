@@ -46,11 +46,11 @@ export default function AtenderForm({ cita, onClose, onSaved }) {
           </aside>
           <div className="stack" style={{ gap: 12 }}>
             <div className="f"><label htmlFor="at-mot">Motivo de consulta</label><input id="at-mot" value={f.motivo} onChange={set('motivo')} /></div>
-            <div className="f"><label htmlFor="at-ex">Hallazgos / examen físico</label><textarea id="at-ex" placeholder="Signos vitales, exploración, resultados…" value={f.examen} onChange={set('examen')} /></div>
+            <div className="f"><label htmlFor="at-ex">Hallazgos del examen físico</label><textarea id="at-ex" placeholder="Signos vitales, exploración, resultados…" value={f.examen} onChange={set('examen')} /></div>
             <div className="f"><label htmlFor="at-dx">Diagnóstico</label><input id="at-dx" placeholder="Ej. Hipertensión arterial esencial (I10)" value={f.diagnostico} onChange={set('diagnostico')} /></div>
             <div className="f2">
-              <div className="f"><label htmlFor="at-tx">Tratamiento</label><textarea id="at-tx" value={f.tratamiento} onChange={set('tratamiento')} /></div>
-              <div className="f"><label htmlFor="at-in">Indicaciones</label><textarea id="at-in" value={f.indicaciones} onChange={set('indicaciones')} /></div>
+              <div className="f"><label htmlFor="at-tx">Tratamiento</label><textarea id="at-tx" placeholder="Medicamento, dosis y duración…" value={f.tratamiento} onChange={set('tratamiento')} /></div>
+              <div className="f"><label htmlFor="at-in">Indicaciones</label><textarea id="at-in" placeholder="Qué debe hacer el paciente en casa…" value={f.indicaciones} onChange={set('indicaciones')} /></div>
             </div>
             <div className="segbox">
               <div className="f2">

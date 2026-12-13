@@ -18,19 +18,48 @@ export default function Pacientes() {
     return () => clearTimeout(t);
   }, [q]);
 
+  // Quiénes ya van a volver y quiénes no: los segundos son a los que hay que
+  // llamar. Se cuenta sobre la lista que se está viendo, filtrada o no.
+  const conCita = rows ? rows.filter(p => p.proxima_cita).length : 0;
+
   return (
     <>
-      <div className="head">
-        <div><h1>Pacientes</h1><p>{usuario.rol === 'medico' ? 'Pacientes que tienes asignados o has atendido.' : 'Todos los pacientes del consultorio, con su última y próxima cita.'}</p></div>
-        <button className="btn primary new-appointment" onClick={() => setNuevo(true)}><span aria-hidden="true">+</span> Nuevo paciente</button>
-      </div>
-      <div className="directory-tools">
-        <label className="search-field">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>
-          <input type="search" aria-label="Buscar paciente" placeholder="Buscar por nombre, identidad o teléfono" value={q} onChange={e => setQ(e.target.value)} />
-        </label>
-        <span className="directory-count">{rows ? `${rows.length} ${rows.length === 1 ? 'paciente' : 'pacientes'}` : 'Cargando…'}</span>
-      </div>
+      <header className="directorio">
+        <div className="directorio-cab">
+          <div>
+            <h1>Pacientes</h1>
+            <p>{usuario.rol === 'medico' ? 'Pacientes que tienes asignados o has atendido.' : 'Todos los pacientes del consultorio, con su última y próxima cita.'}</p>
+          </div>
+          <div className="directorio-acciones">
+            <button className="btn primary new-appointment" onClick={() => setNuevo(true)}><span aria-hidden="true">+</span> Nuevo paciente</button>
+          </div>
+        </div>
+        {/* Las cifras siguen a la búsqueda: si la lista está filtrada, cuentan
+            lo filtrado, que es lo que se tiene delante. */}
+        <div className="cifras">
+          <div className="cifra">
+            <b>{rows ? rows.length : '—'}</b>
+            <span>{q.trim() ? 'Coinciden con la búsqueda' : 'Pacientes'}</span>
+          </div>
+          <div className="cifra">
+            <b>{rows ? conCita : '—'}</b>
+            <span>Con cita próxima</span>
+          </div>
+          <div className="cifra">
+            <b>{rows ? rows.length - conCita : '—'}</b>
+            <span>Sin cita agendada</span>
+          </div>
+        </div>
+        {/* Buscar es lo que se viene a hacer a esta pantalla, así que el campo
+            cierra el panel, pegado a la tabla sobre la que actúa, en vez de
+            estar arriba a la derecha lejos de la lista que filtra. */}
+        <div className="directorio-buscar">
+          <label className="search-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></svg>
+            <input type="search" aria-label="Buscar paciente" placeholder="Buscar por nombre, identidad o teléfono" value={q} onChange={e => setQ(e.target.value)} />
+          </label>
+        </div>
+      </header>
       <div className="tablewrap patient-table"><table>
         <thead><tr><th>Paciente</th><th>Identidad</th><th>Edad</th><th>Teléfono</th><th>Médico tratante</th><th>Última consulta</th><th>Próxima cita</th><th /></tr></thead>
         <tbody>

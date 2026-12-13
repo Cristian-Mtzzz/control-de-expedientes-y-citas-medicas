@@ -59,12 +59,68 @@ export function iniciarPool() {
       supportBigNumbers: true,
     });
     poolPromesa = calentar(pool)
+      .then(p => { arrancarLatido(p); return p; })
       .catch(e => { poolPromesa = null; pool.end().catch(() => {}); throw e; });
   }
   return poolPromesa;
 }
 
+// ---------------------------------------------------------------------------
+// Conexiones que se caen solas
+// ---------------------------------------------------------------------------
+// TiDB Cloud en su plan serverless recicla las conexiones que llevan un rato
+// sin usarse. El servidor cierra la suya, pero del lado de acá el socket
+// sigue pareciendo vivo: comprobado, tres segundos después de que el servidor
+// cerrara la sesión, stream.destroyed seguía en false. Así que no hay manera
+// de descartarla antes de usarla sin preguntarle a la base, y preguntar
+// cuesta un viaje de ida y vuelta en cada consulta.
+//
+// Por eso van dos medidas, no una:
+//   1. El latido: cada minuto se le manda un SELECT 1 a cada conexión para
+//      que nunca llegue a estar inactiva lo suficiente como para que la
+//      reciclen. Esto evita el problema casi siempre.
+//   2. El reintento: si aun así toca una conexión muerta, se repite la
+//      operación una vez. Es lo que pasaba antes: la petición fallaba con un
+//      500, y la siguiente ya funcionaba porque el pool había tirado la
+//      conexión mala.
+
+const LATIDO_MS = 60_000;
+let latido = null;
+
+function arrancarLatido(pool) {
+  if (latido) clearInterval(latido);
+  latido = setInterval(() => { latir(pool).catch(() => {}); }, LATIDO_MS);
+  // Que un temporizador no impida que el proceso termine cuando toque.
+  latido.unref?.();
+}
+
+// Las pide todas a la vez, no de a una. El pool devuelve siempre la última
+// conexión que se soltó, así que pedir y soltar seis veces seguidas toca seis
+// veces la misma y las otras cinco se mueren igual (comprobado: de a una
+// alcanza 1 de 6; a la vez, 6 de 6). El precio es que durante un ping —unos
+// 70 ms una vez por minuto— el pool queda ocupado; a cambio, las conexiones
+// no se caen.
+async function latir(pool) {
+  const conns = await Promise.all(
+    Array.from({ length: CONEXIONES }, () => pool.getConnection())
+  );
+  await Promise.all(conns.map(async conn => {
+    try { await conn.ping(); conn.release(); }
+    catch { conn.destroy(); }  // muerta: el pool abrirá otra cuando haga falta
+  }));
+}
+
+// Errores que significan "esta conexión ya no sirve", no "los datos están mal".
+const CAIDA = new Set([
+  'PROTOCOL_CONNECTION_LOST',    // el servidor la cerró mientras descansaba
+  'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
+  'PROTOCOL_ENQUEUE_AFTER_QUIT',
+  'ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'ECONNREFUSED',
+]);
+const esCaida = e => !!e && (CAIDA.has(e.code) || (e.fatal === true && !e.errno));
+
 export async function cerrarPool() {
+  if (latido) { clearInterval(latido); latido = null; }
   if (poolPromesa) {
     const p = poolPromesa;
     poolPromesa = null;
@@ -133,33 +189,61 @@ async function ejecutar(conn, sql, params) {
   return { rows: [], rowsAffected: r.affectedRows ?? 0 };
 }
 
-// Una consulta suelta (se confirma sola)
-export async function query(sql, params) {
-  const pool = await iniciarPool();
-  const conn = await pool.getConnection();
+// Repite la operación una sola vez si la conexión se cayó. La segunda vez el
+// pool ya descartó la conexión muerta y abre una nueva, así que o funciona o
+// el problema era otro y el error sale como siempre.
+async function conReintento(nombre, operacion) {
   try {
-    return await ejecutar(conn, sql, params);
-  } finally {
-    conn.release();
+    return await operacion();
+  } catch (e) {
+    if (!esCaida(e)) throw e;
+    console.warn(`[db] conexión caída en ${nombre} (${e.code}); se reintenta una vez.`);
+    return operacion();
   }
 }
 
-// Ejecuta fn dentro de una transacción; si algo falla, se revierte todo
+// Una consulta suelta (se confirma sola).
+//
+// Reintentar una lectura no tiene vuelta de hoja. Reintentar una escritura sí
+// la tendría si pudiera haberse aplicado antes de caerse la conexión, así que
+// la regla de la casa es: toda escritura va dentro de tx(), y la única que no
+// (cerrar un seguimiento, en routes/seguimientos.js) deja siempre el mismo
+// valor, se ejecute una vez o diez. Si algún día hace falta una escritura
+// suelta que no cumpla eso, tiene que ir dentro de tx().
+export async function query(sql, params) {
+  const pool = await iniciarPool();
+  return conReintento('query', async () => {
+    const conn = await pool.getConnection();
+    try {
+      return await ejecutar(conn, sql, params);
+    } finally {
+      conn.release();
+    }
+  });
+}
+
+// Ejecuta fn dentro de una transacción; si algo falla, se revierte todo.
+//
+// Repetirla entera es seguro: si la conexión se cae en mitad de una
+// transacción, el servidor la deshace, así que no puede quedar nada a medias
+// que la segunda vuelta duplique.
 export async function tx(fn) {
   const pool = await iniciarPool();
-  const conn = await pool.getConnection();
-  const db = { query: (sql, params) => ejecutar(conn, sql, params) };
-  try {
-    await conn.beginTransaction();
-    const resultado = await fn(db);
-    await conn.commit();
-    return resultado;
-  } catch (e) {
-    await conn.rollback().catch(() => {});
-    throw e;
-  } finally {
-    conn.release();
-  }
+  return conReintento('tx', async () => {
+    const conn = await pool.getConnection();
+    const db = { query: (sql, params) => ejecutar(conn, sql, params) };
+    try {
+      await conn.beginTransaction();
+      const resultado = await fn(db);
+      await conn.commit();
+      return resultado;
+    } catch (e) {
+      await conn.rollback().catch(() => {});
+      throw e;
+    } finally {
+      conn.release();
+    }
+  });
 }
 
 // Fecha local de hoy en formato YYYY-MM-DD (usa TZ del .env)

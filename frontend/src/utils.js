@@ -18,7 +18,15 @@ export function edad(fn) {
 
 export const ESTADOS = { programada: 'Por confirmar', confirmada: 'Confirmada', atendida: 'Atendida', cancelada: 'Cancelada', no_asistio: 'No asistió' };
 export const ROLES = { admin: 'Administrador', medico: 'Médico' };
-export const iniciales = n => (n || '').split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toLocaleUpperCase('es-HN');
+// Las iniciales salen del nombre, no del título: "Dra. Ana Lucía Mejía" es AL,
+// no DA. Si no quedara nada (un registro que solo trae el título), se usa el
+// nombre tal cual para no devolver una burbuja vacía.
+const TITULOS = new Set(['dr', 'dra', 'lic', 'licda', 'ing', 'sr', 'sra', 'srta', 'don', 'doña']);
+export const iniciales = n => {
+  const partes = (n || '').split(' ').filter(Boolean);
+  const sinTitulo = partes.filter(p => !TITULOS.has(p.replace(/\.$/, '').toLocaleLowerCase('es-HN')));
+  return (sinTitulo.length ? sinTitulo : partes).slice(0, 2).map(p => p[0]).join('').toLocaleUpperCase('es-HN');
+};
 export const saludo = () => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; };
 export const abierta = c => c.estado === 'programada' || c.estado === 'confirmada';
 

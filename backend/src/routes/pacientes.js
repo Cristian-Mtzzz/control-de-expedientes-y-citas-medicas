@@ -79,7 +79,11 @@ r.get('/:id', ah(async (req, res) => {
   const id = Number(req.params.id);
   await asegurarAcceso(req.user, id);
   const [p, citas, segs] = await Promise.all([
-    query(`SELECT p.*, m.nombre AS medico FROM pacientes p LEFT JOIN usuarios m ON m.id = p.medico_id WHERE p.id = $1`, [num(id)]),
+    // m.color viaja con el resto: la ficha pinta al paciente con el color de
+    // su médico, el mismo de su columna en la agenda, y es una columna más en
+    // una consulta que ya se hacía, no otro viaje a la nube.
+    query(`SELECT p.*, m.nombre AS medico, m.color AS medico_color
+           FROM pacientes p LEFT JOIN usuarios m ON m.id = p.medico_id WHERE p.id = $1`, [num(id)]),
     query(`SELECT c.id, c.paciente_id, c.medico_id, c.fecha, c.hora, c.duracion, c.tipo, c.motivo,
                   c.estado, c.origen_seguimiento_id, m.nombre AS medico,
                   CASE WHEN n.id IS NULL THEN 0 ELSE 1 END AS tiene_nota
